@@ -50,7 +50,7 @@ def run_autode(
     calc.run()
 
     try:
-        configuration.forces.true = -calc.molecule.gradient.to(  # ty: ignore[unresolved-attribute]
+        configuration.forces.true = -calc.molecule.gradient.to(  # ty: ignore[missing-union-attribute]
             'eV Å^-1'
         )
 
@@ -66,7 +66,7 @@ def run_autode(
         return
 
     configuration.energy.true = energy.to('eV')
-    configuration.partial_charges = (  # ty: ignore[unresolved-attribute]
+    configuration.partial_charges = (  # ty: ignore[missing-attribute]
         calc.molecule.partial_charges
     )
     return
