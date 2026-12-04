@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 
 class DynamicsTimeout(Exception):
-    """MD cancelled by dynamics_timeout. Only active learning sets one"""
+    """Dynamics timeout cancels MD when overrun. By default, it applies only to active learning. Standard MD simulations are not affected. """
 
 
 def run_with_timeout(fn, *args, fn_timeout=0, **kwargs) -> tuple[Any, bool]:
