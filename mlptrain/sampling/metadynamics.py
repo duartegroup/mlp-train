@@ -1158,7 +1158,7 @@ class Metadynamics:
                 'metadynamics run'
             )
 
-        return bias, temp, dt, interval  # ty: ignore[invalid-return-type]
+        return bias, temp, dt, interval  # ty: ignore[invalid-explicit-return]
 
     @staticmethod
     def _save_ase_traj_as_xyz(
