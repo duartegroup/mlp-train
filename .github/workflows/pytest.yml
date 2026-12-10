@@ -9,6 +9,9 @@ on:
 env:
   FORCE_COLOR: 1
 
+permissions:
+  contents: read
+
 jobs:
 
   test-ace:
@@ -27,13 +30,15 @@ jobs:
         shell: bash -l {0}
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
 
-    - uses: julia-actions/setup-julia@v3
+    - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3
       with:
         version: '1.6'
 
-    - uses: mamba-org/setup-micromamba@v3
+    - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3
       with:
         environment-file: environment_ace.yml
         environment-name: gha-test-env
@@ -48,7 +53,7 @@ jobs:
       run: pytest -v --cov=mlptrain -k "not test_openmm"
 
     - name: Upload coverage reports to Codecov
-      uses: codecov/codecov-action@v7
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
       with:
           flags: python-${{ matrix.python-version }}-ace
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -75,9 +80,11 @@ jobs:
         shell: bash -l {0}
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
 
-    - uses: prefix-dev/setup-pixi@v0.11.3
+    - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
       with:
         environments: ${{ startswith(matrix.os, 'ubuntu') && 'mace' || 'mace-cpu' }}
         # As of Sep 2026, caching on GitHub is actually slower :-(
@@ -87,7 +94,7 @@ jobs:
       run: pixi run -e ${{ startswith(matrix.os, 'ubuntu') && 'mace' || 'mace-cpu' }} pytest -v --cov=mlptrain
 
     - name: Upload coverage reports to Codecov
-      uses: codecov/codecov-action@v7
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
       with:
           flags: python-${{ matrix.python-version }}-mace-pixi
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -109,9 +116,11 @@ jobs:
         shell: bash -l {0}
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
 
-    - uses: mamba-org/setup-micromamba@v3
+    - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3
       with:
         environment-file: environment_mace.yml
         environment-name: gha-test-env
@@ -126,7 +135,7 @@ jobs:
       run: pytest -v --cov=mlptrain
 
     - name: Upload coverage reports to Codecov
-      uses: codecov/codecov-action@v7
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
       with:
           flags: python-${{ matrix.python-version }}-mace-conda
           token: ${{ secrets.CODECOV_TOKEN }}
