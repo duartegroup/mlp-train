@@ -512,3 +512,58 @@ def test_n_ref_evals_increment_logic(h2o_configuration, chdir_tmp_path):
 
     h2o_configuration.single_point(method='xtb')
     assert h2o_configuration.n_ref_evals == initial_count + 1
+
+
+# --------------------------------------------------------------------------
+# Energy, Forces and Molecule helpers
+# --------------------------------------------------------------------------
+
+
+def test_energy_delta():
+    from mlptrain.energy import Energy
+
+    assert Energy(predicted=1.0, true=3.0).delta == 2.0
+
+    with pytest.raises(ValueError, match='No true energy'):
+        _ = Energy(predicted=1.0).delta
+    with pytest.raises(ValueError, match='No predicted energy'):
+        _ = Energy(true=1.0).delta
+
+
+def test_forces_delta():
+    from mlptrain.forces import Forces
+
+    true = np.array([[1.0, -2.0, 0.5], [0.0, 3.0, -1.0]])
+    predicted = np.array([[0.5, 1.0, 0.5], [-2.0, 3.0, 1.0]])
+    assert np.allclose(
+        Forces(predicted, true).delta, [[0.5, -3.0, 0.0], [2.0, 0.0, -2.0]]
+    )
+
+    with pytest.raises(ValueError, match='No true forces'):
+        _ = Forces(predicted=predicted).delta
+    with pytest.raises(ValueError, match='No predicted forces'):
+        _ = Forces(true=true).delta
+    with pytest.raises(ValueError, match='Shape mismatch'):
+        _ = Forces(predicted=np.zeros((3, 3)), true=true).delta
+
+
+def test_molecule_geometry_helpers(h2o):
+    from mlptrain.box import Box
+
+    h2o.translate([1.0, 1.0, 1.0])  # the fixture has a negative z
+    coords = np.asarray(h2o.coordinates, dtype=float)
+    assert np.allclose(h2o.centroid, coords.mean(axis=0))
+    assert h2o.is_in_box(Box([5, 5, 5]))
+    assert not h2o.is_in_box(Box([1, 1, 1]))
+
+    h2o.translate([-10.0, 0.0, 0.0])
+    assert not h2o.is_in_box(Box([5, 5, 5]))
+
+    assert h2o.min_distance_to(np.empty((0, 3))) == np.inf
+    coords = np.asarray(h2o.coordinates, dtype=float)
+    origin_dist = np.min(np.linalg.norm(coords, axis=1))
+    assert h2o.min_distance_to(np.zeros((1, 3))) == pytest.approx(origin_dist)
+
+    h2o.random_normal_jiggle(sigma=0.01)
+    shift = np.abs(np.asarray(h2o.coordinates, dtype=float) - coords)
+    assert 0 < shift.max() < 0.1
