@@ -214,7 +214,7 @@ This re-import runs everything at module scope but skips the ``if __name__ == '_
         mlp.al_train(method_name='orca', temp=1000)
 
 Moving ``mlt.Config.dynamics_timeout = 15 * 60`` inside the ``__main__``
-guard would silently leave every worker on the 2 hour default. The same goes
+guard would silently leave every worker on the 10000 hour default. The same goes
 for assignments made after ``al_train`` has started its workers: those reach
 the parent only. Anything else a worker needs is passed explicitly through its
 arguments.
@@ -234,15 +234,17 @@ trajectory hits ``dynamics_timeout``, that was terminated at
 ``(idx, 'error', …)`` tuple, does not contribute to the pool of results. 
 Nevertheless, the iteration continues with the configurations from other workers
 and logs how many trajectories were lost. For this reason, functions
-``run_mlp_md``, ``_run_mlp_md``, ``Metadynamics._run_single_metad``
-and ``_gen_active_config`` may return ``None``.
+``run_mlp_md``, ``_run_mlp_md`` and ``Metadynamics._run_single_metad``
+may return ``None``. ``_gen_active_config`` raises on an MD timeout instead;
+it returns ``None`` only when no configuration was selected, which is not a
+failure: if no worker selects one, the iteration simply adds nothing.
 
 .. note::
   As of now the above is only true for active learning. Metadynamics, umbrella 
   sampling, and τ_acc are not supervised by a parent, so a worker that fails or 
   is killed will terminate the iteration. Therefore, if you are running 
   metadynamics, umbrella sampling, or any other use of metadynamics without 
-  active learning, the default ``Config.dynamics_timeout`` is set to 100000 
+  active learning, the default ``Config.dynamics_timeout`` is set to 10000 
   hours, which is effectively infinite for most use cases and therefore should 
   not interrupt your calculations.
 

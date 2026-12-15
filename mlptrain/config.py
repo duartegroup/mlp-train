@@ -40,8 +40,9 @@ class _ConfigClass:
     """
 
     n_cores = min(4, _NUM_CPUS)
-    process_timeout = 60 * 60 * 100001  # 100001 hours
-    dynamics_timeout = 60 * 60 * 100000  # 100000 hours
+    # Keep below 1e8 s: macOS setitimer rejects longer intervals
+    process_timeout = 60 * 60 * 10001  # 10001 hours
+    dynamics_timeout = 60 * 60 * 10000  # 10000 hours
     _orca_keywords = None
     _gaussian_keywords = None
 
