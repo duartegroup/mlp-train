@@ -220,7 +220,7 @@ This re-import runs everything at module scope but skips the ``if __name__ == '_
         mlp.al_train(method_name='orca', temp=1000)
 
 Moving ``mlt.Config.dynamics_timeout = 15 * 60`` inside the ``__main__``
-guard would silently leave every worker on the 2 hour default. The same goes
+guard would silently leave every worker on the 10000 hour default. The same goes
 for assignments made after ``al_train`` has started its workers: those reach
 the parent only. Anything else a worker needs is passed explicitly through its
 arguments.
@@ -240,9 +240,12 @@ trajectory hits ``dynamics_timeout``, that was terminated at
 ``(idx, 'error', …)`` tuple, does not contribute to the pool of results. 
 Nevertheless, the iteration continues with the configurations from other workers
 and logs how many trajectories were lost. ``run_mlp_md`` always returns a
-``Trajectory`` or raises ``DynamicsTimeout``; ``_gen_active_config`` is the
-only place that catches it, and it returns ``None`` instead. Nothing outside
-active learning ever sees a ``None`` trajectory.
+``Trajectory`` or raises ``DynamicsTimeout``. Inside active learning the
+exception propagates out of ``_gen_active_config`` and the worker reports it
+as an error. ``_gen_active_config`` returns ``None`` only when no configuration
+was selected, which is not a failure: if no worker selects one, the iteration
+simply adds nothing. Nothing outside active learning ever sees a ``None``
+trajectory.
 
 .. note::
   The above is only true for active learning. Metadynamics, umbrella
