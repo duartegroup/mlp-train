@@ -392,6 +392,7 @@ def _add_active_configs(
 
     configs = ConfigurationSet()
     worker_results = {}
+    failed: set[int] = set()
     timeout_s = Config.process_timeout
     ctx = mp.get_context('spawn')
     result_queue = ctx.Queue()
@@ -505,7 +506,7 @@ def _add_active_configs(
                         f'is_alive={worker.is_alive()}'
                     )
                 pending.remove(idx)
-                worker_results[idx] = None
+                failed.add(idx)
 
         # Drain queue during the loop to prevent join/queue deadlocks
         while True:
@@ -521,7 +522,7 @@ def _add_active_configs(
                     logger.debug(
                         f'Drained error from queue: idx={q_idx}: {q_err}'
                     )
-                    worker_results[q_idx] = None
+                    failed.add(q_idx)
             except queue.Empty:
                 break
 
@@ -543,7 +544,7 @@ def _add_active_configs(
             logger.debug(f'Final drain: idx={idx} status={status}')
         else:
             logger.debug(f'Final drain: exception for idx={idx}: \n{err}')
-            worker_results[idx] = None
+            failed.add(idx)
 
     logger.debug(
         f'Queue drain complete. Got {drain_count} item(s). '
@@ -555,14 +556,17 @@ def _add_active_configs(
         if config is not None:
             configs.append(config)
 
+    # Workers that never reported (crashed or force-killed) also failed.
+    # An 'ok' result of None is not a failure: no configuration was selected
+    failed |= set(range(n_configs)) - worker_results.keys()
+    n_failed = len(failed)
     n_succeeded = len(configs)
-    n_failed = n_configs - n_succeeded
     if n_failed > 0:
         logger.warning(
             f'{n_failed}/{n_configs} active learning workers failed '
             'or timed out'
         )
-    if n_succeeded == 0:
+    if n_failed == n_configs:
         raise RuntimeError('All active learning workers failed or timed out')
 
     logger.info(
@@ -721,8 +725,7 @@ def _gen_active_config(
         )
 
     if traj is None:
-        logger.warning('Skipping active learning step due to MD timeout.')
-        return None
+        raise RuntimeError('MLP-MD timed out in active learning step')
 
     traj.t0 = curr_time  # Increment the initial time (t0)
 
@@ -837,7 +840,7 @@ def _gen_active_config(
                 logger.info('Structure selected after backpropagation.')
                 return frame
 
-        logger.error('Failed to backtrack to a suitable configuration')
+        logger.warning('Failed to backtrack to a suitable configuration')
         return None
 
     # Structure not selected, if AbsEnergy, remove the remaining energy_selector_files

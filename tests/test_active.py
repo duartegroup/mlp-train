@@ -238,10 +238,10 @@ def test_add_active_configs_collects_all_results(
 
 
 @work_in_tmp_dir()
-def test_add_active_configs_tolerates_failed_worker(
+def test_add_active_configs_none_is_not_a_failure(
     mlp_caplog, monkeypatch, test_potential
 ):
-    """A worker returning None is reported but does not abort the iteration."""
+    """A worker returning None selected nothing; that is not a failure."""
 
     results = {0: _config(0.0), 1: None, 2: _config(2.0)}
     monkeypatch.setattr(
@@ -258,14 +258,32 @@ def test_add_active_configs_tolerates_failed_worker(
     _run_add_active_configs(mlp, n_configs=3)
 
     assert mlp.n_train == 2
-    assert (
-        '1/3 active learning workers failed or timed out'
-        in mlp_caplog.messages
-    )
+    assert not any('failed' in message for message in mlp_caplog.messages)
     assert (
         'Computing mock reference for 2 new configurations'
         in mlp_caplog.messages
     )
+
+
+@work_in_tmp_dir()
+def test_add_active_configs_all_none_does_not_raise(
+    mlp_caplog, monkeypatch, test_potential
+):
+    """No worker selecting a configuration is valid: AL carries on."""
+
+    monkeypatch.setattr(
+        active, '_gen_active_config', lambda *args, **kwargs: None
+    )
+    _install_fake_context(monkeypatch)
+    monkeypatch.setattr(Config, 'n_cores', 2)
+    monkeypatch.setattr(Config, 'process_timeout', 30)
+
+    mlp = test_potential()
+
+    _run_add_active_configs(mlp, n_configs=2)
+
+    assert mlp.n_train == 0
+    assert not any('failed' in message for message in mlp_caplog.messages)
 
 
 @work_in_tmp_dir()
