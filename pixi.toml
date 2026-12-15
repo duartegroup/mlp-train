@@ -52,6 +52,7 @@ cuequivariance-ops-torch-cu11 = "==0.1.0"
 pre-commit = ">=3.6"
 pytest = "~=8.0"
 pytest-cov = "~=5.0"
+hypothesis = ">=6.170"
 
 [feature.dev.pypi-dependencies]
 # Keep in sync with the `ty` pin in pyproject.toml's dev dependency-group, so
