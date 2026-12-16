@@ -764,7 +764,7 @@ class Configuration(AtomCollection):
             return
 
         elif hasattr(method, 'predict'):
-            method.predict(self)  # ty: ignore[call-non-callable]
+            method.predict(self)  # ty: ignore[not-callable]
 
         else:
             raise ValueError(

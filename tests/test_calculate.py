@@ -90,7 +90,7 @@ def configuration():
     )
     config.forces = Forces()
     config.energy = Energy()
-    config.partial_charges = None  # ty: ignore[unresolved-attribute]
+    config.partial_charges = None  # ty: ignore[missing-attribute]
     return config
 
 

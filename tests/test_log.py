@@ -43,7 +43,7 @@ def stub_coloredlogs(monkeypatch):
     def install(**kwargs):
         kwargs['logger'].addHandler(logging.NullHandler())
 
-    module.install = install  # ty: ignore[unresolved-attribute]
+    module.install = install  # ty: ignore[missing-attribute]
     monkeypatch.setitem(sys.modules, 'coloredlogs', module)
 
 

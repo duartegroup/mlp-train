@@ -340,7 +340,7 @@ def _create_openmm_topology(ase_atoms: ase.Atoms) -> openmm.app.Topology:
         topology.addAtom(element.name, element, residue)
 
     topology.setPeriodicBoxVectors(
-        ase_atoms.get_cell().array * 0.1 * unit.nanometer  # ty: ignore[unresolved-attribute]
+        ase_atoms.get_cell().array * 0.1 * unit.nanometer  # ty: ignore[missing-attribute]
     )
 
     return topology
@@ -410,13 +410,13 @@ def _create_openmm_simulation(
         )
         integrator = LangevinMiddleIntegrator(
             temp * unit.kelvin,  # ty: ignore[unsupported-operator]
-            1.0 / unit.picoseconds,  # ty: ignore[unresolved-attribute]
-            dt * unit.femtoseconds,  # ty: ignore[unresolved-attribute]
+            1.0 / unit.picoseconds,  # ty: ignore[missing-attribute]
+            dt * unit.femtoseconds,  # ty: ignore[missing-attribute]
         )
     else:
         logger.info(f'Using Verlet integrator (NVE) as temperture is {temp} K')
         integrator = VerletIntegrator(
-            dt * unit.femtoseconds  # ty: ignore[unresolved-attribute]
+            dt * unit.femtoseconds  # ty: ignore[missing-attribute]
         )
 
     simulation = app.Simulation(topology, system, integrator, platform)

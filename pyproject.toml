@@ -21,6 +21,7 @@ dev = [
   'pytest-cov~=5.0',
   'hypothesis>=6.170',
   'ty==0.0.93',
+  'ty==1.1.0',
 ]
 
 [project.optional-dependencies]

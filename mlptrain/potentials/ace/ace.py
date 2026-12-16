@@ -96,7 +96,7 @@ class ACE(MLPotential):
         """ASE calculator for this potential"""
 
         try:
-            import pyjulip  # ty:ignore[unresolved-import]
+            import pyjulip  # ty:ignore[import-not-found]
 
         except ModuleNotFoundError:
             raise RuntimeError(

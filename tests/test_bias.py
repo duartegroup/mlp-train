@@ -30,7 +30,7 @@ def test_bias(h2, test_potential):
 
     assert bias.ref is not None
     assert bias.kappa is not None
-    assert bias.f.atom_pair_list == [  # ty: ignore[unresolved-attribute]
+    assert bias.f.atom_pair_list == [  # ty: ignore[missing-attribute]
         (0, 1)
     ]
 
