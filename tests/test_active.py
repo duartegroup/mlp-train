@@ -12,6 +12,7 @@ from autode.atoms import Atom
 
 from mlptrain.config import Config
 from mlptrain.configurations import Configuration, ConfigurationSet
+from mlptrain.sampling.md import DynamicsTimeout
 from mlptrain.training import active
 from mlptrain.training.selection import AbsDiffE
 from mlptrain.utils import work_in_tmp_dir
@@ -238,10 +239,10 @@ def test_add_active_configs_collects_all_results(
 
 
 @work_in_tmp_dir()
-def test_add_active_configs_tolerates_failed_worker(
+def test_add_active_configs_none_is_not_a_failure(
     mlp_caplog, monkeypatch, test_potential
 ):
-    """A worker returning None is reported but does not abort the iteration."""
+    """A worker returning None selected nothing; that is not a failure."""
 
     results = {0: _config(0.0), 1: None, 2: _config(2.0)}
     monkeypatch.setattr(
@@ -258,14 +259,32 @@ def test_add_active_configs_tolerates_failed_worker(
     _run_add_active_configs(mlp, n_configs=3)
 
     assert mlp.n_train == 2
-    assert (
-        '1/3 active learning workers failed or timed out'
-        in mlp_caplog.messages
-    )
+    assert not any('failed' in message for message in mlp_caplog.messages)
     assert (
         'Computing mock reference for 2 new configurations'
         in mlp_caplog.messages
     )
+
+
+@work_in_tmp_dir()
+def test_add_active_configs_all_none_does_not_raise(
+    mlp_caplog, monkeypatch, test_potential
+):
+    """No worker selecting a configuration is valid: AL carries on."""
+
+    monkeypatch.setattr(
+        active, '_gen_active_config', lambda *args, **kwargs: None
+    )
+    _install_fake_context(monkeypatch)
+    monkeypatch.setattr(Config, 'n_cores', 2)
+    monkeypatch.setattr(Config, 'process_timeout', 30)
+
+    mlp = test_potential()
+
+    _run_add_active_configs(mlp, n_configs=2)
+
+    assert mlp.n_train == 0
+    assert not any('failed' in message for message in mlp_caplog.messages)
 
 
 @work_in_tmp_dir()
@@ -913,28 +932,27 @@ def test_add_active_configs_spawn_integration(tmp_path):
     assert (tmp_path / payload['dataset_path']).exists()
 
 
-def test_gen_active_config_returns_none_on_dynamics_timeout(
+def test_gen_active_config_propagates_dynamics_timeout(
     monkeypatch, test_potential
 ):
-    """The AL boundary turns DynamicsTimeout into a skipped config."""
+    """A DynamicsTimeout is a failure, not a 'nothing selected' None."""
 
     def _timeout(*args, **kwargs):
-        raise active.DynamicsTimeout('MD exceeded dynamics_timeout')
+        raise DynamicsTimeout('MD exceeded dynamics_timeout')
 
     monkeypatch.setattr(active, 'run_mlp_md', _timeout)
 
-    result = active._gen_active_config(
-        _config(0.0),
-        mlp=test_potential('1D'),
-        selector=AbsDiffE(),
-        n_cores=1,
-        max_time=100,
-        method_name='orca',
-        keep_output_files=False,
-        inherit_metad_bias=False,
-        iteration=0,
-        bias_start_iter=0,
-        md_program='ase',
-    )
-
-    assert result is None
+    with pytest.raises(DynamicsTimeout):
+        active._gen_active_config(
+            _config(0.0),
+            mlp=test_potential('1D'),
+            selector=AbsDiffE(),
+            n_cores=1,
+            max_time=100,
+            method_name='orca',
+            keep_output_files=False,
+            inherit_metad_bias=False,
+            iteration=0,
+            bias_start_iter=0,
+            md_program='ase',
+        )
