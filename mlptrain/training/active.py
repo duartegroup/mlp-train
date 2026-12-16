@@ -344,12 +344,14 @@ def train(
                 f'{mlp.n_train - previous_n_train} AL configurations found'
             )
 
+        # Drop failed reference calculations first: remove_above_e needs
+        # every configuration to have a true energy
+        if mlp.training_data.has_a_none_energy:
+            mlp.training_data.remove_none_energy()
+
         # If required, remove high-lying energy configurations from the data
         if max_e_threshold is not None:
             mlp.training_data.remove_above_e(max_e_threshold)
-
-        if mlp.training_data.has_a_none_energy:
-            mlp.training_data.remove_none_energy()
 
         mlp.train()
 
