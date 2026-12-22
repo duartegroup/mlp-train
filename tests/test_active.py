@@ -1400,6 +1400,16 @@ def test_attach_plumed_coords_to_init_configs():
     assert not [f for f in os.listdir('.') if f.endswith(('.xyz', '.dat'))]
 
 
+@pytest.mark.science
+def test_check_bias_sets_default_metad_height():
+    bias = _metad_bias()
+    assert bias.height == 0
+
+    active._check_bias(bias, temp=300.0, inherit_metad_bias=False)
+
+    assert bias.height == pytest.approx(5 * active.ase_units.kB * 300.0)
+
+
 def test_check_bias_keeps_explicit_height():
     bias = _metad_bias(height=0.1)
     active._check_bias(bias, temp=300.0, inherit_metad_bias=True)
@@ -1444,6 +1454,72 @@ def test_modify_kwargs_for_metad_bias_inheritance():
     assert later['load_metad_bias'] is True
     assert later['copied_substrings'] == ['HILLS_2_3.dat']
     assert Path('HILLS_2_3.dat').read_text() == 'previous bias'
+
+
+def _biased_training_data():
+    """x=0: lowest true E, x=1: lowest true+bias, x=2: lowest true+inherited."""
+    configs = _config_set(0.0, 1.0, 2.0)
+    for config, e, bias, inherited in zip(
+        configs, (-3.0, -2.0, -1.0), (0.0, -5.0, 0.0), (0.0, 0.0, -9.0)
+    ):
+        config.energy.true = e
+        config.energy.bias = bias
+        config.energy.inherited_bias = inherited
+    return configs
+
+
+@pytest.mark.science
+@pytest.mark.parametrize(
+    'fix, bias, inherit, iteration, expected',
+    [
+        (True, 'bias', True, 5, 'init'),
+        (False, None, False, 0, 0.0),
+        (False, 'bias', False, 0, 1.0),
+        (False, 'bias', True, 0, 1.0),  # before bias_start_iter
+        (False, 'bias', True, 1, 2.0),
+    ],
+)
+def test_update_init_config(
+    monkeypatch, test_potential, fix, bias, inherit, iteration, expected
+):
+    attach_calls = []
+    monkeypatch.setattr(
+        active,
+        '_attach_inherited_bias_energies',
+        lambda **kwargs: attach_calls.append(kwargs),
+    )
+    mlp = test_potential()
+    mlp.training_data = _biased_training_data()
+    init_config = _config(42.0)
+    bias = _metad_bias() if bias else None
+
+    result = active._update_init_config(
+        init_config,
+        mlp,
+        fix_init_config=fix,
+        bias=bias,
+        inherit_metad_bias=inherit,
+        bias_start_iter=1,
+        iteration=iteration,
+    )
+
+    if expected == 'init':
+        assert result is init_config
+    else:
+        assert _x(result) == expected
+
+    if expected == 2.0:  # inherited bias energies were (re)computed
+        assert attach_calls == [
+            {
+                'configurations': mlp.training_data,
+                'iteration': iteration,
+                'bias_start_iter': 1,
+                'bias': bias,
+            }
+        ]
+        assert attach_calls[0]['configurations'] is mlp.training_data
+    else:
+        assert attach_calls == []
 
 
 @work_in_tmp_dir()
@@ -1788,3 +1864,33 @@ def test_attach_inherited_bias_is_zero_for_empty_hills():
     )
 
     assert configs[0].energy.inherited_bias == 0
+
+
+@pytest.mark.science
+@pytest.mark.integration
+@work_in_tmp_dir()
+def test_attach_inherited_bias_energies_from_hills():
+    """One gaussian of height h at s=1: the bias peaks there and is ~0 far away.
+
+    Uses the real `plumed sum_hills`, so this also checks that the grid
+    indexing in _attach_inherited_bias_energies matches PLUMED's grid layout.
+
+    NOTE: sum_hills rescales a well-tempered bias by (biasf - 1) / biasf, so
+    the inherited bias is 0.9 h here rather than the h felt during MD. This
+    test pins the current behaviour.
+    """
+    sigma, height, biasf = 0.05, 0.2, 10
+    _write_hills('HILLS_0.dat', [f'1.0   1.0   {sigma}   {height}   {biasf}'])
+    configs = _configs_at_cv(0.5, 1.0, 1.5)
+
+    active._attach_inherited_bias_energies(
+        configs, iteration=1, bias_start_iter=0, bias=_metad_bias(0.1)
+    )
+
+    energies = [config.energy.inherited_bias for config in configs]
+    # within one grid bin (sigma / 5) of the peak
+    expected = height * (biasf - 1) / biasf
+    assert energies[1] == pytest.approx(expected, rel=0.03)
+    assert energies[0] == pytest.approx(0.0, abs=1e-6)
+    assert energies[2] == pytest.approx(0.0, abs=1e-6)
+    assert not os.path.exists('bias_grid_0.dat')
