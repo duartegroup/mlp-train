@@ -1,0 +1,11 @@
+# Coverage is merged across the ACE, MACE (pixi) and MACE (conda) CI jobs.
+coverage:
+  status:
+    project:
+      default:
+        target: 90%
+        # allow small fluctuations between runs without failing the check
+        threshold: 1%
+    patch:
+      default:
+        target: 80%

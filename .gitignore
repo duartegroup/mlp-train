@@ -10,3 +10,6 @@ docs/_build/
 .pytest_cache
 # pixi
 .pixi/
+
+# hypothesis example database
+.hypothesis/

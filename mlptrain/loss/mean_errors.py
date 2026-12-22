@@ -37,7 +37,8 @@ class _DeltaLossFunction(LossFunction, ABC):
             raise ValueError(f'Unknown keyword arguments: {kwargs}')
 
         delta_Es = self._delta_energies(configurations, mlp)
-        std_error = bootstrap(delta_Es, self.statistic).standard_error
+        # bootstrap takes a sequence of samples, here just the one
+        std_error = bootstrap((delta_Es,), self.statistic).standard_error
 
         return self.loss_type(self.statistic(delta_Es), error=std_error)
 
@@ -86,7 +87,7 @@ class MADValue(LossValue):
         return f'MAD({float.__repr__(self)}{self._err_str})'
 
 
-class MAD(LossFunction):
+class MAD(_DeltaLossFunction):
     """MAD = 1/N √(Σ_i |y_i^predicted - y_i^true|)"""
 
     loss_type = MADValue
