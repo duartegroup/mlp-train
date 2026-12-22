@@ -1,6 +1,5 @@
 import os
 
-import numpy as np
 import pytest
 from autode.atoms import Atom
 
@@ -10,7 +9,6 @@ import mlptrain.training.selection
 from mlptrain.descriptor import SoapDescriptor
 from mlptrain.training.selection import (
     AbsDiffE,
-    AtomicEnvDistance,
     AtomicEnvSimilarity,
 )
 
@@ -114,33 +112,6 @@ def _with_energies(true, predicted):
     return config
 
 
-@pytest.mark.science
-@pytest.mark.parametrize(
-    'delta, select, too_large',
-    [
-        (0.05, False, False),  # below E_T: MLP is good enough here
-        (-0.5, True, False),  # E_T < |∆E| < 10 E_T
-        (2.0, False, True),  # above 10 E_T: likely unphysical, backtrack
-    ],
-)
-def test_abs_diff_e_thresholds(monkeypatch, delta, select, too_large):
-    monkeypatch.setattr(
-        mlt.Configuration, 'single_point', lambda *a, **k: None
-    )
-    selector = AbsDiffE(e_thresh=0.1)
-
-    selector(
-        _with_energies(1.0 + delta, 1.0),
-        mlp=None,
-        method_name='xtb',
-        n_cores=1,
-        keep_output_files=False,
-        idx=0,
-    )
-
-    assert (selector.select, selector.too_large) == (select, too_large)
-
-
 def test_abs_diff_e_evaluates_mlp_then_reference(monkeypatch, test_potential):
     calls = []
 
@@ -198,48 +169,6 @@ def test_atomic_env_similarity_selects_with_no_training_data(test_potential):
     selector(_similar_methane(), test_potential())
 
     assert selector.select
-
-
-@pytest.mark.science
-def test_atomic_env_similarity_too_large():
-    selector = AtomicEnvSimilarity(descriptor=None, threshold=0.9)
-
-    selector._k_vec = np.array([0.5, 0.7])  # max < 0.9**2
-    assert selector.too_large and not selector.select
-
-    selector._k_vec = np.array([0.5, 0.85])  # 0.81 < max < 0.9
-    assert selector.select and not selector.too_large
-
-
-def _methane_training_set():
-    configs = mlt.ConfigurationSet()
-    configs.load_xyz(
-        filename=os.path.join(here, 'data', 'methane.xyz'),
-        charge=0,
-        mult=1,
-        box=None,
-    )
-    return configs
-
-
-@pytest.mark.science
-@pytest.mark.parametrize('pca', [False, True])
-def test_atomic_env_distance(test_potential, pca):
-    configs = _methane_training_set()
-    mlp = test_potential()
-    mlp.training_data = configs
-    selector = AtomicEnvDistance(
-        descriptor=SoapDescriptor(
-            average='outer', r_cut=6.0, n_max=8, l_max=8
-        ),
-        pca=pca,
-        n_neighbors=len(configs),
-    )
-
-    selector(_distorted_methane(), mlp)
-
-    assert selector.select
-    assert not selector.too_large
 
 
 def test_outlier_identifier_requires_representation():

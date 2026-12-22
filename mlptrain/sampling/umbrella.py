@@ -201,7 +201,7 @@ class _Window:
 
         gaussian = _FittedGaussian()
 
-        assert self.hist is not None
+        assert self.hist
 
         a_0, mu_0, sigma_0 = (
             np.max(self.hist),
