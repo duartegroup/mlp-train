@@ -1,0 +1,31 @@
+name: Changelog
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The PR merge commit and its parents
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The condition is here rather than in an `on.paths` filter, because a
+      # required check that is filtered out stays pending and blocks the PR.
+      - name: Check for a changelog entry
+        run: |
+          # HEAD is the PR merge commit, so HEAD^1 is the target branch
+          if git diff --quiet HEAD^1 HEAD -- mlptrain/; then
+            echo 'No changes in mlptrain/, no changelog entry needed.'
+          elif ! git diff HEAD^1 HEAD -- CHANGELOG.md | grep -q '^+[^+]'; then
+            echo '::error::mlptrain/ changed: add an entry under [Unreleased] in CHANGELOG.md'
+            exit 1
+          fi

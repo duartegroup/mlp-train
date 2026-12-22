@@ -66,6 +66,8 @@ Violations will cause pre-commit to exit non-zero even after auto-fixing; re-sta
 
 **Ruff style:** line length = 79, single-quoted strings. Not the more common 88/black defaults.
 
+**Changelog:** any PR that changes `mlptrain/` must add a line under `[Unreleased]` in `CHANGELOG.md` (enforced by CI).
+
 **Units:** distance Å, energy eV, force eV Å⁻¹, time fs. Not SI, kJ/mol, nm, or ps.
 
 **`Config` is a module-level mutable singleton** (`mlptrain.Config`). Changes to `Config.mace_params`, `Config.orca_keywords`, etc. persist for the entire process. Tests must restore any mutations.
