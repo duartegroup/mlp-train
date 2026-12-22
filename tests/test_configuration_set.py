@@ -717,6 +717,34 @@ Difference to translation invariance:
 """
 
 
+@pytest.mark.science
+@work_in_tmp_dir()
+def test_from_orca_files(mlp_caplog):
+    """Normal outputs are parsed (Ha -> eV, gradient -> force) and failed
+    ones skipped."""
+    with open('good.out', 'w') as f:
+        f.write(ORCA_H2_OUTPUT)
+    with open('failed.out', 'w') as f:
+        f.write(ORCA_H2_OUTPUT.replace('ORCA TERMINATED NORMALLY', 'ABORTING'))
+
+    configs = ConfigurationSet.from_orca_files(['good.out', 'failed.out'])
+
+    assert len(configs) == 1
+    config = configs[0]
+    assert (config.charge, config.mult, config.n_atoms) == (0, 1, 2)
+    assert float(config.energy.true) == pytest.approx(
+        -1.16975 * 27.2114, rel=1e-5
+    )
+    # force = -gradient; 0.01 Ha/bohr = 0.5142 eV/Å
+    assert np.asarray(config.forces.true[0]) == pytest.approx(
+        [0, 0, 0.514221], rel=1e-4
+    )
+    assert np.asarray(config.forces.true[1]) == pytest.approx(
+        [0, 0, -0.514221], rel=1e-4
+    )
+    assert any('1 ORCA files had errors' in m for m in mlp_caplog.messages)
+
+
 @work_in_tmp_dir()
 @pytest.mark.parametrize(
     'missing, match',
@@ -760,6 +788,21 @@ def _h2_set(*bond_lengths):
             )
         )
     return configs
+
+
+@pytest.mark.science
+@work_in_tmp_dir()
+@pytest.mark.parametrize('n_cores_pp', [0, 1])
+def test_single_point_xtb_in_parallel(n_cores_pp):
+    """Runs real xtb through the process pool; the stretched bond is higher."""
+    configs = _h2_set(0.74, 1.2)
+
+    configs.single_point('xtb', n_cores_pp=n_cores_pp, keep_output_files=False)
+
+    e_eq, e_stretched = configs.true_energies
+    assert e_eq is not None and e_stretched is not None
+    assert e_stretched > e_eq
+    assert configs.true_forces.shape == (2, 2, 3)
 
 
 @work_in_tmp_dir()

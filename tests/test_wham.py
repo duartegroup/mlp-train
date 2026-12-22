@@ -1,6 +1,7 @@
 import os
 
 import numpy as np
+import pytest
 
 from mlptrain.sampling.bias import Bias
 from mlptrain.sampling.umbrella import UmbrellaSampling, _Window
@@ -81,3 +82,31 @@ def test_wham_is_somewhat_independent_of_nbins():
         ),  # block average
         atol=5e-2,
     )
+
+
+@pytest.mark.science
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason='Umbrella integration spans ~15 eV on these windows vs ~0.7 eV '
+    'from WHAM (which matches ref_wham.txt). Suspects: un-normalised '
+    'gaussian weights and the p0=[1, 1, 1] fit giving negative widths.',
+)
+@work_in_zipped_dir(os.path.join(here, 'data/data.zip'))
+def test_umbrella_integration_agrees_with_wham():
+    """Two independent unbiasing methods on the same windows should give the
+    same free energy profile, up to a constant."""
+    us = _initialised_us()
+    wham_zetas, wham_fes = us.wham(n_bins=199)
+
+    us = _initialised_us()
+    ui_zetas, ui_fes = us.umbrella_integration(n_bins=200)
+
+    # compare on the UI grid, away from the poorly sampled ends
+    wham_on_ui = np.interp(ui_zetas, wham_zetas, wham_fes)
+    interior = slice(20, -20)
+    delta = (ui_fes - wham_on_ui)[interior]
+    delta -= delta.mean()
+
+    assert os.path.exists('umbrella_free_energy.pdf')
+    assert np.max(np.abs(delta)) < 0.05  # eV, ~1 kcal/mol

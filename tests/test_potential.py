@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pytest
 from autode.atoms import Atom
 
@@ -126,6 +127,36 @@ def test_al_train_saves_training_data(mlp, monkeypatch):
     assert os.path.exists('test_al.npz') and os.path.exists('test_al.xyz')
 
 
+@pytest.mark.science
+def test_al_train_then_bias_targets_sampling_minimum(mlp, monkeypatch):
+    """A dip in the coordinate histogram gets a harmonic bias at its centre,
+    started from the training frame closest to it."""
+    # many samples near 0 and 1, few around 0.5: a minimum in between
+    values = np.concatenate(
+        [np.full(20, 0.05), [0.45, 0.6], np.full(20, 0.95)]
+    )
+    calls = []
+
+    def _al_train(method_name, **kwargs):
+        calls.append(kwargs)
+        mlp.training_data = _h2_set(*(1.0 + values))
+
+    monkeypatch.setattr(mlp, 'al_train', _al_train)
+
+    def coordinate(configs):
+        return np.array([float(c.distance(0, 1)) for c in configs]) - 1.0
+
+    mlp.al_train_then_bias('xtb', coordinate, max_active_iters=1)
+
+    assert len(calls) >= 2
+    biased = calls[1]
+    assert 0.3 < biased['bias'].ref < 0.7
+    closest = float(biased['init_configs'][0].distance(0, 1)) - 1.0
+    assert closest == pytest.approx(
+        values[np.argmin(np.abs(values - biased['bias'].ref))]
+    )
+
+
 # --------------------------------------------------------------------------
 # set_atomic_energies()
 # --------------------------------------------------------------------------
@@ -145,6 +176,15 @@ def test_set_atomic_energies(monkeypatch, h2o):
     mlp.set_atomic_energies('xtb')
 
     assert mlp.atomic_energies == {'H': -13.0, 'O': -2000.0}
+
+
+@pytest.mark.science
+def test_set_atomic_energies_estimates_failed_hydrogen(monkeypatch, mlp):
+    _fake_atom_energies(monkeypatch, {})
+
+    mlp.set_atomic_energies('xtb')
+
+    assert mlp.atomic_energies == {'H': pytest.approx(-13.6056995)}
 
 
 def test_set_atomic_energies_raises_for_other_elements(monkeypatch, h2o):

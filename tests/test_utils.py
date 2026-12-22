@@ -24,6 +24,17 @@ def test_convert_ase_time(units, per_fs):
     )
 
 
+@pytest.mark.science
+@pytest.mark.parametrize(
+    'units, per_ev',
+    [('eV', 1.0), ('kcal mol-1', 23.0605), ('kJ mol-1', 96.4853)],
+)
+def test_convert_ase_energy(units, per_ev):
+    assert convert_ase_energy(2.0, units) == pytest.approx(
+        2 * per_ev, rel=1e-5
+    )
+
+
 @pytest.mark.parametrize(
     'convert, units', [(convert_ase_time, 'hours'), (convert_ase_energy, 'Ha')]
 )
