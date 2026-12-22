@@ -11,3 +11,4 @@ Please replace _#ISSUE_ with just e.g. #12 if this PR resolves issue 12.
 * [ ] The changes include an associated explanation of how/why
 * [ ] Tests pass
 * [ ] Documentation has been updated
+* [ ] `CHANGELOG.md` has been updated (required if `mlptrain/` changed)

@@ -103,6 +103,16 @@ pull request, please include the following information:
    read.
 
 
+Changelog
+~~~~~~~~~
+
+If your pull request changes anything in ``mlptrain/``, add a line describing
+the change to the ``[Unreleased]`` section of ``CHANGELOG.md``, with a link to
+the pull request. Write it for users of mlp-train, and start it with
+``**Breaking:**`` if existing scripts may need to change. This is checked
+automatically on every pull request.
+
+
 Draft pull requests
 ~~~~~~~~~~~~~~~~~~~
 
